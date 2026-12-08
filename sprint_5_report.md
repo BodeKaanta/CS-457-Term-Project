@@ -19,7 +19,9 @@ The impairment was applied to the link between **R1 Gi0/3** and **bk-Server eth0
 | Jitter | 20 ms | 20 ms |
 | Packet loss | 8% | 10% |
 
-*Screenshot of the CML Link Condition panel: to be added.*
+![CML Link Condition on the R1 Gi0/3 to bk-Server link: latency 150 ms, jitter 20 ms, loss 10%, enabled](docs/sprint_5/cml_link_condition.png)
+
+The gauge icon on the Gi0/3 to bk-Server link marks it as conditioned. The panel shows latency 150 ms, jitter 20 ms and loss 10%, with Enable on.
 
 ## A2. Wireshark degradation analysis (`sprint_5_degraded_network.pcap`)
 
