@@ -84,3 +84,15 @@ The game runs on a Cisco Modeling Labs topology: one IOSv router, R1, connects t
 - [`docs/concurrency_design.md`](docs/concurrency_design.md): threading and locking
 - [`docs/sequence_diagram.md`](docs/sequence_diagram.md): message flow diagram
 - [`docs/ai_prompts.md`](docs/ai_prompts.md): AI usage strategy and prompt log
+
+## Final project package (Sprint 5)
+
+| Deliverable | File |
+|---|---|
+| Combined report | [`sprint_5_report.md`](sprint_5_report.md) |
+| Degraded-network capture | [`sprint_5_degraded_network.pcap`](sprint_5_degraded_network.pcap) |
+| Video walkthrough | Link in `sprint_5_report.md` |
+| Statement of Work | [`sprint_0_sow.md`](sprint_0_sow.md) |
+| Protocol and FSM | [`sprint_1_protocol.md`](sprint_1_protocol.md), [`sprint_1_fsm.md`](sprint_1_fsm.md) |
+| Concurrency | [`sprint_2_concurrency.md`](sprint_2_concurrency.md) |
+| CML topology | [`sprint_4_topology.yaml`](sprint_4_topology.yaml) |
