@@ -3,7 +3,7 @@
 **Project:** CS 457 Term Project: Networked Pente
 **Author:** Bode Kaanta
 **Files:** [`sprint_5_degraded_network.pcap`](sprint_5_degraded_network.pcap) (required capture) · [`docs/sprint_5/`](docs/sprint_5/) (console logs and the first capture)
-**Video walkthrough:** *link to be added*
+**Video walkthrough:** [https://youtu.be/z8qaXJL-jPE](https://youtu.be/z8qaXJL-jPE) (unlisted YouTube; Part 1 covers the network, Part 2 the gameplay demo)
 
 ---
 

@@ -91,7 +91,7 @@ The game runs on a Cisco Modeling Labs topology: one IOSv router, R1, connects t
 |---|---|
 | Combined report | [`sprint_5_report.md`](sprint_5_report.md) |
 | Degraded-network capture | [`sprint_5_degraded_network.pcap`](sprint_5_degraded_network.pcap) |
-| Video walkthrough | Link in `sprint_5_report.md` |
+| Video walkthrough | [https://youtu.be/z8qaXJL-jPE](https://youtu.be/z8qaXJL-jPE) |
 | Statement of Work | [`sprint_0_sow.md`](sprint_0_sow.md) |
 | Protocol and FSM | [`sprint_1_protocol.md`](sprint_1_protocol.md), [`sprint_1_fsm.md`](sprint_1_fsm.md) |
 | Concurrency | [`sprint_2_concurrency.md`](sprint_2_concurrency.md) |
