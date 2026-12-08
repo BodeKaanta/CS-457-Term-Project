@@ -19,7 +19,9 @@ The impairment was applied to the link between **R1 Gi0/3** and **bk-Server eth0
 | Jitter | 20 ms | 20 ms |
 | Packet loss | 8% | 10% |
 
-*Screenshot of the CML Link Condition panel: to be added.*
+![CML Link Condition on the R1 Gi0/3 to bk-Server link: latency 150 ms, jitter 20 ms, loss 10%, enabled](docs/sprint_5/cml_link_condition.png)
+
+The gauge icon on the Gi0/3 to bk-Server link marks it as conditioned. The panel shows latency 150 ms, jitter 20 ms and loss 10%, with Enable on.
 
 ## A2. Wireshark degradation analysis (`sprint_5_degraded_network.pcap`)
 
@@ -27,10 +29,9 @@ The capture was taken on the impaired Gi0/3 link while two clients (bk-Client1 a
 
 | Wireshark filter | Matches |
 |---|---|
-| `tcp.analysis.retransmission` | 8 |
+| `tcp.analysis.retransmission` | 6 |
 | `tcp.analysis.duplicate_ack` | 10 |
-| `tcp.analysis.out_of_order` | 1 |
-| `tcp.analysis.lost_segment` | 4 |
+| `tcp.analysis.out_of_order` | 3 |
 | ACK round-trip time (`tcp.analysis.ack_rtt`) | min 132 ms, median 161 ms, max 1881 ms |
 
 ### Loss, reordering, duplicate ACK and retransmission in four frames (frames 7 to 10)
@@ -39,18 +40,31 @@ Right after Client 1 connected, the server sent two messages back to back: `LOBB
 
 | Frame | Direction | What happened |
 |---|---|---|
-| 7 | Server → Client 1 | `SCORE_UPDATE` (seq 160) arrives first. Wireshark flags a missing earlier segment (`lost_segment`) |
+| 7 | Server → Client 1 | `SCORE_UPDATE` (seq 160) arrives first. Wireshark marks it "Previous segment not captured" |
 | 8 | Server → Client 1 | `LOBBY_WAIT` (seq 1) arrives after it: an **out-of-order** segment, reordered by the 20 ms jitter |
 | 9 | Client 1 → Server | The client ACKs seq 1 again: a **duplicate ACK**, telling the server there is a gap |
 | 10 | Server → Client 1 | The server **retransmits** seq 1 (159 bytes). Frame 11 then ACKs 295, covering both messages |
 
 ### Other events
 
-- **Retransmissions:** frames 10, 31, 45, 161, 232, 244 and 247 resend game messages (159 to 844 bytes) that were lost on the link. Frame 16 is a retransmitted SYN: Client 2's first connection attempt was dropped.
-- **Duplicate ACKs:** frames 9, 28, 30, 47, 49, 206, 207, 230, 245 and 262. Frames 47 and 245 also carry D-SACK blocks, meaning the receiver got the same data twice and is reporting it.
+- **Retransmissions:** frames 10, 45, 161, 244 and 247 resend game messages (88 to 844 bytes) that were lost on the link. Frame 16 is a retransmitted SYN: Client 2's first connection attempt (frame 13) was dropped, and TCP resent it after 1.024 s.
+- **Out-of-order segments:** frames 8, 31 and 232.
+- **Duplicate ACKs:** frames 9, 28, 30, 47, 49, 206, 207, 230, 245 and 262. Several carry SACK blocks (`SLE`/`SRE`) telling the sender which later bytes already arrived.
 - **Delay:** game messages normally take 132 to 165 ms to be acknowledged (the configured 150 ms plus jitter). When a segment is lost, its ACK takes up to 1.9 s, the time TCP waits before retransmitting.
 
-*Annotated Wireshark screenshots: to be added.*
+### Annotated screenshots
+
+**Retransmissions** (`tcp.analysis.retransmission`): the six resent segments, and Wireshark's analysis of frame 10 (no ACK within the 343 ms RTO, so TCP resent it).
+
+![Annotated Wireshark capture filtered on tcp.analysis.retransmission](docs/sprint_5/ws_retransmissions.png)
+
+**Duplicate ACKs and out-of-order segments** (`tcp.analysis.duplicate_ack || tcp.analysis.out_of_order`): frame 8 arrives out of order, and frame 9 is Client 1's duplicate ACK, still asking for Seq=1 while its SACK block reports the later segment.
+
+![Annotated Wireshark capture filtered on duplicate ACKs and out-of-order segments](docs/sprint_5/ws_dup_ack.png)
+
+**Delays and timeouts** (`tcp.port == 5457`, time shown since the previous packet): about 0.16 s round trips on the impaired link, and Client 2's SYN timing out and being resent after 1.024 s.
+
+![Annotated Wireshark capture showing round-trip delays and a SYN timeout](docs/sprint_5/ws_delay.png)
 
 ### Why a second capture was needed
 
