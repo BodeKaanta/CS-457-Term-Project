@@ -1,0 +1,67 @@
+Server Console Logs:
+bk-Server:~/CS-457-Term-Project$ python3 server.py -p 5457
+06:07:01 [MainThread    ] INFO    Pente server listening on 0.0.0.0:5457 (Ctrl-C to stop)
+06:07:01 [MainThread    ] INFO    FSM INIT -> WAITING_FOR_PLAYERS/LOBBY_EMPTY [server listening]
+06:07:05 [MainThread    ] INFO    Accepted conn-1 192.168.10.2:34858
+06:07:05 [MainThread    ] INFO    conn-1 192.168.10.2:34858 registered (1 open)
+06:07:05 [conn-1        ] INFO    FSM WAITING_FOR_PLAYERS/LOBBY_EMPTY -> WAITING_FOR_PLAYERS/ONE_PLAYER [L1 Bode seated as P1 (conn-1 192.168.10.2:34858)]
+06:07:11 [MainThread    ] INFO    Accepted conn-2 192.168.11.2:35498
+06:07:11 [MainThread    ] INFO    conn-2 192.168.11.2:35498 registered (2 open)
+06:07:11 [conn-2        ] INFO    FSM WAITING_FOR_PLAYERS/ONE_PLAYER -> GAME_START [L3 Kyle seated as P2 (conn-2 192.168.11.2:35498)]
+06:07:11 [conn-2        ] INFO    Game 1: Bode (P1) vs Kyle (P2)
+06:07:11 [conn-2        ] INFO    FSM GAME_START -> PLAYER_TURN [G1 P1 moves first]
+06:07:40 [conn-1        ] INFO    FSM PLAYER_TURN -> EVALUATE_MOVE [G2 P1 MOVE J10 (row 9, col 9)]
+06:07:40 [conn-1        ] INFO    FSM EVALUATE_MOVE -> CHECK_WIN [G7 stone placed, 0 pair(s) captured]
+06:07:40 [conn-1        ] INFO    FSM CHECK_WIN -> PLAYER_TURN [G11 no win, P2 to move]
+06:07:52 [conn-2        ] INFO    FSM PLAYER_TURN -> EVALUATE_MOVE [G2 P2 MOVE K10 (row 9, col 10)]
+06:07:52 [conn-2        ] INFO    FSM EVALUATE_MOVE -> CHECK_WIN [G7 stone placed, 0 pair(s) captured]
+06:07:52 [conn-2        ] INFO    FSM CHECK_WIN -> PLAYER_TURN [G11 no win, P1 to move]
+06:08:00 [conn-1        ] INFO    FSM PLAYER_TURN -> EVALUATE_MOVE [G2 P1 MOVE J13 (row 6, col 9)]
+06:08:00 [conn-1        ] INFO    FSM EVALUATE_MOVE -> CHECK_WIN [G7 stone placed, 0 pair(s) captured]
+06:08:00 [conn-1        ] INFO    FSM CHECK_WIN -> PLAYER_TURN [G11 no win, P2 to move]
+06:08:07 [conn-2        ] INFO    FSM PLAYER_TURN -> EVALUATE_MOVE [G2 P2 MOVE J12 (row 7, col 9)]
+06:08:07 [conn-2        ] INFO    FSM EVALUATE_MOVE -> CHECK_WIN [G7 stone placed, 0 pair(s) captured]
+06:08:07 [conn-2        ] INFO    FSM CHECK_WIN -> PLAYER_TURN [G11 no win, P1 to move]
+06:08:20 [conn-1        ] INFO    FSM PLAYER_TURN -> EVALUATE_MOVE [G2 P1 MOVE J11 (row 8, col 9)]
+06:08:20 [conn-1        ] INFO    FSM EVALUATE_MOVE -> CHECK_WIN [G7 stone placed, 0 pair(s) captured]
+06:08:20 [conn-1        ] INFO    FSM CHECK_WIN -> PLAYER_TURN [G11 no win, P2 to move]
+06:08:28 [conn-2        ] INFO    FSM PLAYER_TURN -> EVALUATE_MOVE [G2 P2 MOVE J9 (row 10, col 9)]
+06:08:28 [conn-2        ] INFO    FSM EVALUATE_MOVE -> CHECK_WIN [G7 stone placed, 1 pair(s) captured]
+06:08:28 [conn-2        ] INFO    FSM CHECK_WIN -> PLAYER_TURN [G11 no win, P1 to move]
+06:08:44 [conn-1        ] INFO    FSM PLAYER_TURN -> EVALUATE_MOVE [G2 P1 MOVE I8 (row 11, col 8)]
+06:08:44 [conn-1        ] INFO    FSM EVALUATE_MOVE -> CHECK_WIN [G7 stone placed, 0 pair(s) captured]
+06:08:44 [conn-1        ] INFO    FSM CHECK_WIN -> PLAYER_TURN [G11 no win, P2 to move]
+06:08:52 [conn-2        ] INFO    FSM PLAYER_TURN -> EVALUATE_MOVE [G2 P2 MOVE L11 (row 8, col 11)]
+06:08:52 [conn-2        ] INFO    FSM EVALUATE_MOVE -> CHECK_WIN [G7 stone placed, 0 pair(s) captured]
+06:08:52 [conn-2        ] INFO    FSM CHECK_WIN -> PLAYER_TURN [G11 no win, P1 to move]
+06:09:11 [conn-1        ] INFO    FSM PLAYER_TURN -> EVALUATE_MOVE [G2 P1 MOVE K13 (row 6, col 10)]
+06:09:11 [conn-1        ] INFO    FSM EVALUATE_MOVE -> CHECK_WIN [G7 stone placed, 0 pair(s) captured]
+06:09:11 [conn-1        ] INFO    FSM CHECK_WIN -> PLAYER_TURN [G11 no win, P2 to move]
+06:09:21 [conn-2        ] INFO    FSM PLAYER_TURN -> EVALUATE_MOVE [G2 P2 MOVE M12 (row 7, col 12)]
+06:09:21 [conn-2        ] INFO    FSM EVALUATE_MOVE -> CHECK_WIN [G7 stone placed, 0 pair(s) captured]
+06:09:21 [conn-2        ] INFO    FSM CHECK_WIN -> PLAYER_TURN [G11 no win, P1 to move]
+06:09:25 [conn-1        ] INFO    P1 (conn-1 192.168.10.2:34858) connection lost: ABRUPT ConnectionResetError
+06:09:25 [conn-1        ] INFO    FSM PLAYER_TURN -> PAUSED_RECONNECT [D2 P1 dropped, waiting 60s]
+06:09:25 [conn-1        ] INFO    P1 (Bode) marked TEMPORARILY_DISCONNECTED. Game state preserved in memory: turn 10, 8 stones on the board, captures P1 0 / P2 1, P1 to move
+06:09:25 [conn-1        ] INFO    Holding P1's seat for 60s; the game room is NOT deleted
+06:09:25 [conn-1        ] INFO    conn-1 192.168.10.2:34858 closed (1 open)
+06:09:38 [MainThread    ] INFO    Accepted conn-3 192.168.10.2:48640
+06:09:38 [MainThread    ] INFO    conn-3 192.168.10.2:48640 registered (2 open)
+06:09:39 [conn-3        ] INFO    P1 (Bode) RECONNECT accepted on conn-3 192.168.10.2:48640 after being disconnected for 13s; new socket attached to the saved seat
+06:09:39 [conn-3        ] INFO    FSM PAUSED_RECONNECT -> PLAYER_TURN [D4 P1 (Bode) rejoined on conn-3 192.168.10.2:48640]
+06:09:39 [conn-3        ] INFO    STATE_RESUME sent to both players. Nothing lost: turn 10, 8 stones on the board, captures P1 0 / P2 1, P1 to move
+06:09:49 [conn-3        ] INFO    FSM PLAYER_TURN -> EVALUATE_MOVE [G2 P1 MOVE L13 (row 6, col 11)]
+06:09:49 [conn-3        ] INFO    FSM EVALUATE_MOVE -> CHECK_WIN [G7 stone placed, 0 pair(s) captured]
+06:09:49 [conn-3        ] INFO    FSM CHECK_WIN -> PLAYER_TURN [G11 no win, P2 to move]
+06:09:58 [conn-2        ] INFO    FSM PLAYER_TURN -> EVALUATE_MOVE [G2 P2 MOVE N13 (row 6, col 13)]
+06:09:58 [conn-2        ] INFO    FSM EVALUATE_MOVE -> CHECK_WIN [G7 stone placed, 0 pair(s) captured]
+06:09:58 [conn-2        ] INFO    FSM CHECK_WIN -> GAME_OVER [G8 P2 wins: WIN FIVE_IN_A_ROW]
+06:09:58 [conn-2        ] INFO    Round 1 points: P1 Bode=0, P2 Kyle=6
+06:09:58 [conn-2        ] INFO    FSM GAME_OVER -> CLEANUP [results sent]
+06:09:58 [conn-2        ] INFO    FSM CLEANUP -> WAITING_FOR_PLAYERS/LOBBY_EMPTY [reset for the next game]
+06:09:58 [conn-3        ] INFO    conn-3 192.168.10.2:48640 handler exiting; the server closed it [X1]
+06:09:58 [conn-3        ] INFO    conn-3 192.168.10.2:48640 closed (1 open)
+06:09:58 [conn-2        ] INFO    conn-2 192.168.11.2:35498 holds no seat after 10s; closing
+06:09:58 [conn-2        ] INFO    conn-2 192.168.11.2:35498 handler exiting; the server closed it [X1]
+06:09:58 [conn-2        ] INFO    conn-2 192.168.11.2:35498 closed (0 open)
+^C06:11:58 [MainThread    ] INFO    Ctrl-C received, shutting down
