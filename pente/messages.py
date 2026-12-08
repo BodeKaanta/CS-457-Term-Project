@@ -1,7 +1,7 @@
 """Pente Application Protocol (PAP v1) message vocabulary and codec.
 
 Blueprint §2 defines the envelope shared by every message and §3 defines the
-11 message types. This module holds the closed sets of names, decodes and
+12 message types. This module holds the closed sets of names, decodes and
 validates client messages, and builds every server message so field names
 are written in exactly one place.
 
@@ -19,7 +19,7 @@ BOARD_SIZE = 19
 STONES_TO_WIN = 5
 CAPTURES_TO_WIN = 5
 
-# Blueprint §3: the 11 message types (closed set).
+# Blueprint §3: the 12 message types (closed set).
 CONNECT = "CONNECT"
 LOBBY_WAIT = "LOBBY_WAIT"
 GAME_START = "GAME_START"
@@ -31,10 +31,11 @@ GAME_OVER = "GAME_OVER"
 RECONNECT = "RECONNECT"
 PLAYER_STATUS = "PLAYER_STATUS"
 SCORE_UPDATE = "SCORE_UPDATE"
+STATE_RESUME = "STATE_RESUME"
 
 MSG_TYPES = frozenset({
     CONNECT, LOBBY_WAIT, GAME_START, MOVE, STATE_UPDATE, ERROR,
-    DISCONNECT, GAME_OVER, RECONNECT, PLAYER_STATUS, SCORE_UPDATE,
+    DISCONNECT, GAME_OVER, RECONNECT, PLAYER_STATUS, SCORE_UPDATE, STATE_RESUME,
 })
 CLIENT_MSG_TYPES = frozenset({CONNECT, MOVE, DISCONNECT, RECONNECT})
 
@@ -257,4 +258,28 @@ def make_score_update(reason: str, round_result: dict | None, leaderboard: list[
         "reason": reason,
         "round": round_result,
         "leaderboard": leaderboard,
+    })
+
+
+def make_state_resume(resumed_player: str, resumed_alias: str, offline_seconds: int,
+                      board: list[str], turn_number: int, active_player: str | None,
+                      captures: dict, last_move: dict | None, players: dict) -> dict:
+    """Sent to BOTH players after a successful RECONNECT (Blueprint §3.12).
+
+    Carries everything a client needs to redraw the game exactly where it
+    stopped: the board, turn number, whose turn it is, captures, and each
+    player's alias and session points. 'players' maps "P1"/"P2" to
+    {"alias", "captures", "session_points"}.
+    """
+    return envelope(STATE_RESUME, SERVER_ID, {
+        "resumed_player": resumed_player,
+        "resumed_alias": resumed_alias,
+        "offline_seconds": offline_seconds,
+        "board": board,
+        "turn_number": turn_number,
+        "active_player": active_player,
+        "captures": dict(captures),
+        "last_move": last_move,
+        "game_status": "ACTIVE",
+        "players": players,
     })

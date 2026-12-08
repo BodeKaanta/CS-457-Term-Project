@@ -21,6 +21,7 @@ import logging
 import secrets
 import socket
 import threading
+import time
 from dataclasses import dataclass, field
 
 from pente import game, messages as m
@@ -87,6 +88,7 @@ class GameState:
     last_move: dict | None = None
     paused_player: str | None = None
     pause_seq: int = 0
+    paused_at: float | None = None  # time.monotonic() when the drop happened
     grace_timer: threading.Timer | None = None
 
 
@@ -188,8 +190,14 @@ class PenteServer:
                     or pause_seq != g.pause_seq):
                 log.info("Stale grace timer ignored (game %d, pause %d)", game_id, pause_seq)
                 return
-            winner = game.opponent(g.paused_player)
-            log.info("%s did not rejoin within %ss", g.paused_player, self.grace_period)
+            loser = g.paused_player
+            winner = game.opponent(loser)
+            alias = g.seats[loser].alias
+            log.info("%s (%s) did not rejoin within %ss; marked DISCONNECTED",
+                     loser, alias, self.grace_period)
+            self._send_to_seat_locked(winner, m.make_player_status(
+                loser, "DISCONNECTED", 0,
+                f"{alias} did not reconnect within {int(self.grace_period)}s and is disconnected."))
             self._finish_game_locked(winner, "FORFEIT", "OPPONENT_TIMEOUT", "D7")
 
     def shutdown_all(self) -> None:
@@ -408,6 +416,8 @@ class PenteServer:
                 log.info("%s lost (%s), no seat [X1]", conn, cause)
             return
 
+        if cause == "EOF":
+            cause = "EOF (socket closed without a DISCONNECT message)"
         log.info("%s (%s) connection lost: %s", seat_id, conn, cause)
         self._release_seat_locked(conn, seat_id)
         g = self.game
@@ -433,12 +443,16 @@ class PenteServer:
         other = game.opponent(seat_id)
         g.paused_player = seat_id
         g.pause_seq += 1
+        g.paused_at = time.monotonic()
         self._set_state_locked(PAUSED_RECONNECT,
                                f"D2 {seat_id} dropped, waiting {self.grace_period:g}s")
         alias = g.seats[seat_id].alias
         grace = int(self.grace_period)
+        log.info("%s (%s) marked TEMPORARILY_DISCONNECTED. Game state preserved in memory: %s",
+                 seat_id, alias, self._snapshot_text_locked(game.active_player(g.turn_number)))
+        log.info("Holding %s's seat for %ss; the game room is NOT deleted", seat_id, grace)
         self._send_to_seat_locked(other, m.make_player_status(
-            seat_id, "DISCONNECTED", grace,
+            seat_id, "TEMPORARILY_DISCONNECTED", grace,
             f"{alias} lost connection. Waiting up to {grace}s for them to rejoin..."))
         self._broadcast_locked(self._state_update_msg_locked())
 
@@ -477,15 +491,24 @@ class PenteServer:
         conn.seated = True
         pid = seat.player_id
         other = g.seats[game.opponent(pid)]
+        offline = int(time.monotonic() - g.paused_at) if g.paused_at is not None else 0
         g.paused_player = None
+        g.paused_at = None
+        log.info("%s (%s) RECONNECT accepted on %s after being disconnected for %ss; new socket attached "
+                 "to the saved seat", pid, seat.alias, conn, offline)
         self._set_state_locked(PLAYER_TURN, f"D4 {pid} ({seat.alias}) rejoined on {conn}")
 
+        # The rejoining client gets its identity back first (same role and token).
         self._send_locked(conn, m.make_game_start(
             pid, seat.alias, other.alias, seat.session_token, resumed=True))
-        self._send_locked(conn, self._standings_msg_locked())
         self._send_to_seat_locked(other.player_id, m.make_player_status(
             pid, "RECONNECTED", None, f"{seat.alias} is back. The game continues."))
-        self._broadcast_locked(self._state_update_msg_locked())
+        active = game.active_player(g.turn_number)
+        self._broadcast_locked(m.make_state_resume(
+            pid, seat.alias, offline, g.board.to_wire(), g.turn_number, active,
+            g.captures, g.last_move, self._players_summary_locked()))
+        log.info("STATE_RESUME sent to both players. Nothing lost: %s",
+                 self._snapshot_text_locked(active))
 
     # ---- Game over, scoring, and cleanup ------------------------------
 
@@ -586,6 +609,24 @@ class PenteServer:
         """Short description of the current state for error details."""
         return {WAITING_FOR_PLAYERS: "waiting for a second player",
                 PAUSED_RECONNECT: "paused for a reconnect"}.get(self.game.state, self.game.state)
+
+    def _snapshot_text_locked(self, active: str | None) -> str:
+        """One-line summary of the preserved game, for the server log."""
+        g = self.game
+        stones = sum(row.count("1") + row.count("2") for row in g.board.to_wire())
+        turn = f"{active} to move" if active else "nobody to move"
+        return (f"turn {g.turn_number}, {stones} stones on the board, "
+                f"captures P1 {g.captures['P1']} / P2 {g.captures['P2']}, {turn}")
+
+    def _players_summary_locked(self) -> dict:
+        """Alias, captures and session points for both seats (STATE_RESUME 'players')."""
+        g = self.game
+        out = {}
+        for pid, seat in g.seats.items():
+            rec = self.leaderboard.get(seat.alias)
+            out[pid] = {"alias": seat.alias, "captures": g.captures[pid],
+                        "session_points": rec.points if rec else 0}
+        return out
 
     def _state_update_msg_locked(self) -> dict:
         g = self.game

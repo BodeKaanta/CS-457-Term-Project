@@ -403,7 +403,7 @@ class DisconnectTests(FsmTestCase):
         msgs = take(p1)
         self.assertEqual(types(msgs), ["PLAYER_STATUS", "STATE_UPDATE"])
         self.assertEqual((msgs[0]["payload"]["status"], msgs[0]["payload"]["grace_seconds_remaining"]),
-                         ("DISCONNECTED", 60))
+                         ("TEMPORARILY_DISCONNECTED", 60))
         self.assertEqual(msgs[1]["payload"]["game_status"], "PAUSED_RECONNECT")
         self.assertIsNone(msgs[1]["payload"]["active_player"])
 
@@ -413,13 +413,20 @@ class DisconnectTests(FsmTestCase):
         p2b = self.new_conn()
         self.server.on_message(p2b, frame(m.make_reconnect("P2", "Bob", self.tokens["P2"])))  # D4
         rejoin = take(p2b)
-        self.assertEqual(types(rejoin), ["GAME_START", "SCORE_UPDATE", "STATE_UPDATE"])
+        self.assertEqual(types(rejoin), ["GAME_START", "STATE_RESUME"])
         self.assertTrue(rejoin[0]["payload"]["resumed"])
         self.assertEqual(rejoin[0]["payload"]["your_player_id"], "P2")
+        resume = rejoin[1]["payload"]
+        self.assertEqual(resume["resumed_player"], "P2")
+        self.assertEqual(resume["turn_number"], 1)
+        self.assertEqual(resume["board"][9][9], "1")        # board kept
+        self.assertEqual(resume["players"]["P1"]["alias"], "Alice")
+        self.assertEqual(resume["players"]["P2"]["alias"], "Bob")
         msgs = take(p1)
-        self.assertEqual(types(msgs), ["PLAYER_STATUS", "STATE_UPDATE"])
+        self.assertEqual(types(msgs), ["PLAYER_STATUS", "STATE_RESUME"])
         self.assertEqual(msgs[0]["payload"]["status"], "RECONNECTED")
         self.assertEqual(msgs[1]["payload"]["active_player"], "P2")  # same as before the drop
+        self.assertEqual(msgs[1]["payload"], resume)                 # both see the same state
         self.assertIsNone(self.server.game.grace_timer)
         self.move(p2b, "P2", 9, 10)
         self.assertEqual(types(take(p2b)), ["STATE_UPDATE"])
@@ -486,8 +493,10 @@ class GraceTimeoutTests(FsmTestCase):
         while self.server.game.state != WAITING_FOR_PLAYERS and time.monotonic() < deadline:
             time.sleep(0.02)
         msgs = take(p1)
-        self.assertEqual(types(msgs), ["STATE_UPDATE", "GAME_OVER", "SCORE_UPDATE"])
-        over = msgs[1]["payload"]
+        self.assertEqual(types(msgs), ["PLAYER_STATUS", "STATE_UPDATE", "GAME_OVER", "SCORE_UPDATE"])
+        self.assertEqual((msgs[0]["payload"]["status"], msgs[0]["payload"]["grace_seconds_remaining"]),
+                         ("DISCONNECTED", 0))
+        over = msgs[2]["payload"]
         self.assertEqual((over["result"], over["winner"], over["win_reason"]),
                          ("FORFEIT", "P1", "OPPONENT_TIMEOUT"))
 
