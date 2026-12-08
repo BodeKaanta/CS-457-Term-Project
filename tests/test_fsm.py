@@ -403,7 +403,7 @@ class DisconnectTests(FsmTestCase):
         msgs = take(p1)
         self.assertEqual(types(msgs), ["PLAYER_STATUS", "STATE_UPDATE"])
         self.assertEqual((msgs[0]["payload"]["status"], msgs[0]["payload"]["grace_seconds_remaining"]),
-                         ("TEMPORARILY_DISCONNECTED", 60))
+                         ("DISCONNECTED", 60))
         self.assertEqual(msgs[1]["payload"]["game_status"], "PAUSED_RECONNECT")
         self.assertIsNone(msgs[1]["payload"]["active_player"])
 
