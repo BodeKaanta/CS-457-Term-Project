@@ -442,11 +442,11 @@ class PenteServer:
                                f"D2 {seat_id} dropped, waiting {self.grace_period:g}s")
         alias = g.seats[seat_id].alias
         grace = int(self.grace_period)
-        log.info("%s (%s) marked TEMPORARILY_DISCONNECTED. Game state preserved in memory: %s",
+        log.info("%s (%s) marked DISCONNECTED. Game state preserved in memory: %s",
                  seat_id, alias, self._snapshot_text_locked(game.active_player(g.turn_number)))
         log.info("Holding %s's seat for %ss; the game room is NOT deleted", seat_id, grace)
         self._send_to_seat_locked(other, m.make_player_status(
-            seat_id, "TEMPORARILY_DISCONNECTED", grace,
+            seat_id, "DISCONNECTED", grace,
             f"{alias} lost connection. Waiting up to {grace}s for them to rejoin..."))
         self._broadcast_locked(self._state_update_msg_locked())
 
@@ -488,7 +488,7 @@ class PenteServer:
         offline = int(time.monotonic() - g.paused_at) if g.paused_at is not None else 0
         g.paused_player = None
         g.paused_at = None
-        log.info("%s (%s) RECONNECT accepted on %s after %ss offline; new socket attached "
+        log.info("%s (%s) RECONNECT accepted on %s after being disconnected for %ss; new socket attached "
                  "to the saved seat", pid, seat.alias, conn, offline)
         self._set_state_locked(PLAYER_TURN, f"D4 {pid} ({seat.alias}) rejoined on {conn}")
 

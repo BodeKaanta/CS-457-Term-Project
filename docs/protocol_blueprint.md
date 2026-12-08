@@ -339,12 +339,12 @@ Sent to the **remaining** player when the opponent's connection drops unexpected
 | Payload field | Type | Description |
 |---|---|---|
 | `subject_player` | string | `"P1"`/`"P2"`, the player whose status changed |
-| `status` | string (enum) | `TEMPORARILY_DISCONNECTED` or `RECONNECTED` (Sprint 5 renamed `DISCONNECTED` to match the assignment's wording) |
+| `status` | string (enum) | `DISCONNECTED` or `RECONNECTED` |
 | `grace_seconds_remaining` | integer \| null | Seconds left to reconnect (`null` on `RECONNECTED`) |
 | `message` | string | Console text |
 
 ```json
-{"msg_type":"PLAYER_STATUS","player_id":"SERVER","payload":{"subject_player":"P2","status":"TEMPORARILY_DISCONNECTED","grace_seconds_remaining":60,"message":"Bob lost connection. Waiting up to 60s for them to rejoin..."},"timestamp":1791266475}
+{"msg_type":"PLAYER_STATUS","player_id":"SERVER","payload":{"subject_player":"P2","status":"DISCONNECTED","grace_seconds_remaining":60,"message":"Bob lost connection. Waiting up to 60s for them to rejoin..."},"timestamp":1791266475}
 ```
 
 ### 3.11 `SCORE_UPDATE` (Server → Client)
@@ -389,7 +389,7 @@ A full 10-entry `SCORE_UPDATE` is about 1.3 KB, well below the 8192-byte frame l
 |---|---|---|
 | `resumed_player` | string | `"P1"`/`"P2"`, the player who rejoined |
 | `resumed_alias` | string | That player's alias |
-| `offline_seconds` | integer | How long the game was paused |
+| `offline_seconds` | integer | How long the player was disconnected (the game was paused) |
 | `board` | array of 19 strings | Same encoding as `STATE_UPDATE.board` |
 | `turn_number` | integer | Unchanged from before the drop |
 | `active_player` | string | Whose turn it is (unchanged from before the drop) |
@@ -430,7 +430,7 @@ S closes both sockets → back to lobby
 
 ```text
 Bob's link drops (recv → ConnectionResetError / EOF without DISCONNECT)
-S → Alice : PLAYER_STATUS {P2, TEMPORARILY_DISCONNECTED, 60}
+S → Alice : PLAYER_STATUS {P2, DISCONNECTED, 60}
 S → Alice : STATE_UPDATE {game_status:"PAUSED_RECONNECT", active_player:null}
 Bob (new socket) → S : RECONNECT {alias:"Bob", session_token:"3b7e..."}
 S → Bob   : GAME_START {resumed:true}

@@ -571,7 +571,7 @@ class PenteClient:
         return "FATAL"
 
     def on_player_status(self, p: dict) -> None:
-        if p["status"] != "TEMPORARILY_DISCONNECTED":
+        if p["status"] != "DISCONNECTED":
             self.say(f"[STATUS] {p['message']}")
             return
         grace = p["grace_seconds_remaining"] or 0
@@ -611,7 +611,8 @@ class PenteClient:
                  else "OPPONENT RECONNECTED - GAME RESUMED")
         who = "You" if rejoined else p["resumed_alias"]
         lines = ["", "=" * 62, f"  {title}  (STATE_RESUME)",
-                 f"  {who} rejoined after {p['offline_seconds']} s offline. No progress was lost.",
+                 f"  {who} rejoined after being disconnected for {p['offline_seconds']} s.",
+                 "  No progress was lost.",
                  "-" * 62]
         for pid in ("P1", "P2"):
             info = p["players"][pid]
