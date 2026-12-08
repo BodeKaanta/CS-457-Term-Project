@@ -157,13 +157,14 @@ class LiveServerTests(unittest.TestCase):
         bob.sock.close()  # EOF without DISCONNECT
         self.clients.remove(bob)
         status = alice.expect("PLAYER_STATUS", "STATE_UPDATE")
-        self.assertEqual(status[0]["payload"]["status"], "DISCONNECTED")
+        self.assertEqual(status[0]["payload"]["status"], "TEMPORARILY_DISCONNECTED")
         bob2 = RawClient(self.port)
         self.clients.append(bob2)
         bob2.send(m.make_reconnect("P2", "Bob", token))
-        start = bob2.expect("GAME_START", "SCORE_UPDATE", "STATE_UPDATE")[0]["payload"]
-        self.assertTrue(start["resumed"])
-        alice.expect("PLAYER_STATUS", "STATE_UPDATE")
+        start, resume = bob2.expect("GAME_START", "STATE_RESUME")
+        self.assertTrue(start["payload"]["resumed"])
+        self.assertEqual(resume["payload"]["resumed_player"], "P2")
+        alice.expect("PLAYER_STATUS", "STATE_RESUME")
 
 
 class ClientCliTests(unittest.TestCase):

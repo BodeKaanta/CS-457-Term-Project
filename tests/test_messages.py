@@ -97,7 +97,9 @@ class BuilderTests(unittest.TestCase):
     def test_every_builder_uses_the_envelope(self):
         for msg in (m.make_lobby_wait(), m.make_error("CELL_OCCUPIED", "x"),
                     m.make_player_status("P2", "RECONNECTED", None, "back"),
-                    m.make_score_update("STANDINGS", None, [])):
+                    m.make_score_update("STANDINGS", None, []),
+                    m.make_state_resume("P2", "Bob", 12, ["." * 19] * 19, 3, "P2",
+                                        {"P1": 0, "P2": 0}, None, {})):
             self.assertEqual(set(msg), set(m.ENVELOPE_KEYS))
             self.assertEqual(msg["player_id"], "SERVER")
             self.assertIn(msg["msg_type"], m.MSG_TYPES)

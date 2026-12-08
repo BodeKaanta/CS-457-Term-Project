@@ -150,6 +150,7 @@ def send_msg(sock, msg: dict) -> None:
 | 9 | `RECONNECT` | Client → Server | Rejoin an in-progress game within the grace period |
 | 10 | `PLAYER_STATUS` | Server → Client | Tell the remaining player that the opponent dropped or rejoined |
 | 11 | `SCORE_UPDATE` | Server → Client(s) | Round points and the session leaderboard (added in Sprint 2) |
+| 12 | `STATE_RESUME` | Server → Both clients | Full game snapshot after a successful reconnect (added in Sprint 5) |
 
 ### 3.1 `CONNECT` (Client → Server)
 
@@ -329,7 +330,7 @@ Sent as the **first** message on a **new** TCP connection by a player whose prev
 {"msg_type":"RECONNECT","player_id":"P2","payload":{"alias":"Bob","session_token":"3b7e19c0a4f25d88","protocol_version":1},"timestamp":1791266490}
 ```
 
-On success the server binds the new socket to the old seat and sends that client `GAME_START` (`resumed: true`, same role and token) followed by `SCORE_UPDATE` (`reason: "STANDINGS"`). It sends the opponent `PLAYER_STATUS` (`RECONNECTED`), then broadcasts `STATE_UPDATE` (`ACTIVE`, same `active_player` as before the drop). On failure it sends `ERROR INVALID_TOKEN` (fatal).
+On success the server binds the new socket to the old seat and sends that client `GAME_START` (`resumed: true`, same role and token). It sends the opponent `PLAYER_STATUS` (`RECONNECTED`), then broadcasts `STATE_RESUME` (§3.12) to both players: the board, turn number, captures, session points and the same `active_player` as before the drop. *(Sprint 5: `STATE_RESUME` replaced the `SCORE_UPDATE STANDINGS` + `STATE_UPDATE` pair that was sent here before.)* On failure it sends `ERROR INVALID_TOKEN` (fatal).
 
 ### 3.10 `PLAYER_STATUS` (Server → Client)
 
@@ -338,12 +339,12 @@ Sent to the **remaining** player when the opponent's connection drops unexpected
 | Payload field | Type | Description |
 |---|---|---|
 | `subject_player` | string | `"P1"`/`"P2"`, the player whose status changed |
-| `status` | string (enum) | `DISCONNECTED` or `RECONNECTED` |
+| `status` | string (enum) | `TEMPORARILY_DISCONNECTED` or `RECONNECTED` (Sprint 5 renamed `DISCONNECTED` to match the assignment's wording) |
 | `grace_seconds_remaining` | integer \| null | Seconds left to reconnect (`null` on `RECONNECTED`) |
 | `message` | string | Console text |
 
 ```json
-{"msg_type":"PLAYER_STATUS","player_id":"SERVER","payload":{"subject_player":"P2","status":"DISCONNECTED","grace_seconds_remaining":60,"message":"Bob lost connection. Waiting up to 60s for them to rejoin..."},"timestamp":1791266475}
+{"msg_type":"PLAYER_STATUS","player_id":"SERVER","payload":{"subject_player":"P2","status":"TEMPORARILY_DISCONNECTED","grace_seconds_remaining":60,"message":"Bob lost connection. Waiting up to 60s for them to rejoin..."},"timestamp":1791266475}
 ```
 
 ### 3.11 `SCORE_UPDATE` (Server → Client)
@@ -376,10 +377,30 @@ When it is sent:
 |---|---|---|
 | After `LOBBY_WAIT` | `STANDINGS` | The waiting player (P1) |
 | After both `GAME_START`s, before the first `STATE_UPDATE` | `STANDINGS` | Both players |
-| After `GAME_START (resumed: true)` | `STANDINGS` | The rejoining player |
 | After `GAME_OVER` | `ROUND_COMPLETE` | Every still-connected player |
 
 A full 10-entry `SCORE_UPDATE` is about 1.3 KB, well below the 8192-byte frame limit.
+
+### 3.12 `STATE_RESUME` (Server → Both clients)
+
+*Added in Sprint 5.* Broadcast to **both** players right after a successful `RECONNECT`, so each client can redraw the game exactly where it stopped. It carries every field of `STATE_UPDATE` (§3.5) plus who came back and both players' scores. Clients replace their stored game view with it and show a "GAME RESUMED" screen.
+
+| Payload field | Type | Description |
+|---|---|---|
+| `resumed_player` | string | `"P1"`/`"P2"`, the player who rejoined |
+| `resumed_alias` | string | That player's alias |
+| `offline_seconds` | integer | How long the game was paused |
+| `board` | array of 19 strings | Same encoding as `STATE_UPDATE.board` |
+| `turn_number` | integer | Unchanged from before the drop |
+| `active_player` | string | Whose turn it is (unchanged from before the drop) |
+| `captures` | object | `{"P1": int, "P2": int}` captured pairs |
+| `last_move` | object \| null | Same as `STATE_UPDATE.last_move` |
+| `game_status` | string | Always `"ACTIVE"` |
+| `players` | object | `{"P1": {...}, "P2": {...}}`, each `{"alias": str, "captures": int, "session_points": int}` |
+
+```json
+{"msg_type":"STATE_RESUME","player_id":"SERVER","payload":{"resumed_player":"P2","resumed_alias":"Bob","offline_seconds":12,"board":["...................", "..."],"turn_number":7,"active_player":"P2","captures":{"P1":0,"P2":1},"last_move":{"player":"P1","row":9,"col":11,"captured":[]},"game_status":"ACTIVE","players":{"P1":{"alias":"Alice","captures":0,"session_points":4},"P2":{"alias":"Bob","captures":1,"session_points":2}}},"timestamp":1791266490}
+```
 
 ---
 
@@ -409,13 +430,12 @@ S closes both sockets → back to lobby
 
 ```text
 Bob's link drops (recv → ConnectionResetError / EOF without DISCONNECT)
-S → Alice : PLAYER_STATUS {P2, DISCONNECTED, 60}
+S → Alice : PLAYER_STATUS {P2, TEMPORARILY_DISCONNECTED, 60}
 S → Alice : STATE_UPDATE {game_status:"PAUSED_RECONNECT", active_player:null}
 Bob (new socket) → S : RECONNECT {alias:"Bob", session_token:"3b7e..."}
 S → Bob   : GAME_START {resumed:true}
-S → Bob   : SCORE_UPDATE {reason:"STANDINGS"}
 S → Alice : PLAYER_STATUS {P2, RECONNECTED}
-S → both  : STATE_UPDATE {game_status:"ACTIVE", active_player:<same as before>}
+S → both  : STATE_RESUME {board, turn, captures, scores, active_player:<same as before>}
 (If 60 s elapse first → S → Alice : STATE_UPDATE {FINISHED}, GAME_OVER {FORFEIT, OPPONENT_TIMEOUT}, SCORE_UPDATE {ROUND_COMPLETE})
 ```
 
