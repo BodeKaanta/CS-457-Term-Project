@@ -20,6 +20,7 @@ import json
 import os
 import queue
 import socket
+import struct
 import sys
 import threading
 import time
@@ -32,6 +33,7 @@ DEFAULT_PORT = 5457
 CONNECT_TIMEOUT_SEC = 10
 RECONNECT_INTERVAL_SEC = 5   # Blueprint §5.5: retry every 5 s ...
 RECONNECT_WINDOW_SEC = 60    # ... for up to 60 s (the server's grace period)
+PAUSE_COUNTDOWN_SEC = 10     # how often the waiting player sees the time left
 SESSION_FILE_PREFIX = ".pente_session_"
 RECV_SIZE = 4096
 
@@ -319,6 +321,7 @@ class PenteClient:
         self.game_over = False
         self.resuming_from_file = False
         self.reconnect_deadline: float | None = None
+        self.pause_seq = 0                  # bumps on each pause/resume to stop old countdowns
 
         self.quitting = threading.Event()   # user chose to leave
         self.done = threading.Event()       # receiver finished; main loop exits
@@ -477,9 +480,11 @@ class PenteClient:
         """Retry RECONNECT every 5 s until the 60 s window closes (Blueprint §5.5)."""
         if self.reconnect_deadline is None:
             self.reconnect_deadline = time.monotonic() + RECONNECT_WINDOW_SEC
-            self.say(f"\n[WARN] Connection lost. Trying to rejoin every "
-                     f"{RECONNECT_INTERVAL_SEC} s for up to {RECONNECT_WINDOW_SEC} s "
-                     "(type 'quit' to give up)...")
+            self.say("\n" + "!" * 62)
+            self.say("  CONNECTION LOST - the server is holding your seat")
+            self.say(f"  Trying to rejoin every {RECONNECT_INTERVAL_SEC} s for up to "
+                     f"{RECONNECT_WINDOW_SEC} s (type 'quit' to give up)...")
+            self.say("!" * 62)
         while True:
             remaining = self.reconnect_deadline - time.monotonic()
             if remaining <= 0:
@@ -506,6 +511,7 @@ class PenteClient:
             m.GAME_OVER: self.on_game_over,
             m.PLAYER_STATUS: self.on_player_status,
             m.SCORE_UPDATE: self.on_score_update,
+            m.STATE_RESUME: self.on_state_resume,
         }.get(msg_type)
         if handler is None:
             self.say(f"[WARN] Ignored unexpected message type {msg_type!r}.")
@@ -530,8 +536,8 @@ class PenteClient:
         save_session(self.alias, self.hostname, self.port, self.player_id, self.session_token)
         me = PLAYER_SYMBOL[self.player_id]
         if p["resumed"]:
-            self.say(f"\n[GAME] Rejoined the game as {self.player_id} ({me}) "
-                     f"against {self.opponent_alias}.")
+            self.say(f"[INFO] Server accepted the RECONNECT: you are still {self.player_id} "
+                     f"({me}). Waiting for STATE_RESUME...")
         else:
             them = PLAYER_SYMBOL["P2" if self.player_id == "P1" else "P1"]
             self.say("\n" + "=" * 62)
@@ -565,7 +571,59 @@ class PenteClient:
         return "FATAL"
 
     def on_player_status(self, p: dict) -> None:
-        self.say(f"[STATUS] {p['message']}")
+        if p["status"] != "TEMPORARILY_DISCONNECTED":
+            self.say(f"[STATUS] {p['message']}")
+            return
+        grace = p["grace_seconds_remaining"] or 0
+        with self.lock:
+            self.pause_seq += 1
+            seq = self.pause_seq
+            name = self.opponent_alias or p["subject_player"]
+        self.say("\n" + "!" * 62)
+        self.say(f"  OPPONENT DISCONNECTED: {name} ({p['subject_player']}) dropped off the network")
+        self.say("  The server is holding the board, scores and turn order.")
+        self.say(f"  Waiting up to {grace} s for {name} to reconnect...")
+        self.say("!" * 62)
+        threading.Thread(target=self._pause_countdown, args=(seq, grace, name),
+                         name="pause-countdown", daemon=True).start()
+
+    def _pause_countdown(self, seq: int, grace: int, name: str) -> None:
+        """Print the time left every 10 s while the game stays paused."""
+        deadline = time.monotonic() + grace
+        while not self.quitting.wait(PAUSE_COUNTDOWN_SEC):
+            with self.lock:
+                still_paused = (self.pause_seq == seq and not self.game_over and self.state
+                                and self.state["game_status"] == "PAUSED_RECONNECT")
+            left = int(deadline - time.monotonic())
+            if not still_paused or left <= 0:
+                return
+            self.say(f"[PAUSED] Still waiting for {name} to reconnect: {left} s left.")
+
+    def on_state_resume(self, p: dict) -> None:
+        with self.lock:
+            self.pause_seq += 1  # stops any countdown
+            self.state = {k: p[k] for k in ("board", "turn_number", "active_player",
+                                             "captures", "last_move", "game_status")}
+            self.move_pending = False
+            me = self.player_id
+        rejoined = p["resumed_player"] == me
+        title = ("RECONNECTED - GAME RESUMED" if rejoined
+                 else "OPPONENT RECONNECTED - GAME RESUMED")
+        who = "You" if rejoined else p["resumed_alias"]
+        lines = ["", "=" * 62, f"  {title}  (STATE_RESUME)",
+                 f"  {who} rejoined after {p['offline_seconds']} s offline. No progress was lost.",
+                 "-" * 62]
+        for pid in ("P1", "P2"):
+            info = p["players"][pid]
+            tag = "  <- you" if pid == me else ""
+            lines.append(f"  {pid} {PLAYER_SYMBOL[pid]}  {info['alias']:<16} captures "
+                         f"{info['captures']}/5   session points {info['session_points']}{tag}")
+        active = p["active_player"]
+        active_alias = p["players"][active]["alias"] if active else "nobody"
+        lines.append(f"  Turn {p['turn_number']}, {active_alias} ({active}) to move")
+        lines.append("=" * 62)
+        self.say("\n".join(lines))
+        self.say(self.render_state())
 
     def on_game_over(self, p: dict) -> None:
         with self.lock:
@@ -729,7 +787,24 @@ class PenteClient:
         if self.session_token and not self.game_over:
             self.say("\n[INFO] Closed without forfeiting. Run the client again with the "
                      f"same name within {RECONNECT_WINDOW_SEC} s to rejoin.")
+            self.abort_socket()
+            return
         self.close_socket()
+
+    def abort_socket(self) -> None:
+        """Simulate a crash: SO_LINGER 0 makes the OS send a TCP RST, not a FIN.
+
+        The socket is left open here; when the process exits a moment later the
+        OS closes it and sends the RST, so the server's recv() raises
+        ConnectionResetError, the same as a real network failure or crash.
+        """
+        with self.send_lock:
+            if self.sock is not None:
+                try:
+                    self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER,
+                                         struct.pack("ii", 1, 0))
+                except OSError:
+                    pass
 
     def run(self) -> int:
         if not self.start():
@@ -754,6 +829,8 @@ class PenteClient:
                     break
         except KeyboardInterrupt:
             self.leave_without_forfeit()
+            if self.session_token and not self.game_over:
+                return 1  # exit now; the OS resets the socket (see abort_socket)
         self.done.wait(timeout=3)
         return self.exit_code
 
