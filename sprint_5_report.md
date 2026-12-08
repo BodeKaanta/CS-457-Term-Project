@@ -122,6 +122,8 @@ bk-Client1:~/CS-457-Term-Project$ python3 client.py -i server.kaanta.edu -p 5457
 
 The board, the captures (P1 0, P2 1) and the turn (turn 10, P1 to move) are identical before and after the 13-second outage. The game then continued and ended normally: Kyle won with five in a row at 06:09:58.
 
+**Second test (the run captured in `sprint_5_degraded_network.pcap`):** the server log from that run, [`server_console_log_capture2.txt`](docs/sprint_5/server_console_log_capture2.txt), shows the same recovery twice in one game under 10% loss. The first drop came at turn 10 (back after 11 s) and the second at turn 19 (back after 9 s). Each time, `STATE_RESUME` restored the identical board and captures, and the game ended with a five-in-a-row win.
+
 **If the player does not return:** after 60 s the server marks them `DISCONNECTED`, tells the remaining player with `PLAYER_STATUS DISCONNECTED`, and ends the game with `GAME_OVER` (`FORFEIT`, `OPPONENT_TIMEOUT`). This path is covered by `tests/test_fsm.py` (`test_timeout_forfeits_to_remaining_player`).
 
 **How it works:** the server keeps every game in memory in `PenteServer` (`pente/fsm.py`). A lost socket moves the FSM to `PAUSED_RECONNECT` and starts a 60 s `threading.Timer`. The seat keeps its alias and a random 16-character session token from `GAME_START`. The client saves that token to `.pente_session_<alias>.json`, so running the client again sends `RECONNECT` instead of `CONNECT`. The server checks the alias and the token (`secrets.compare_digest`), cancels the timer, binds the new socket to the old seat and broadcasts `STATE_RESUME` (Blueprint §3.12).
