@@ -339,12 +339,12 @@ Sent to the **remaining** player when the opponent's connection drops unexpected
 | Payload field | Type | Description |
 |---|---|---|
 | `subject_player` | string | `"P1"`/`"P2"`, the player whose status changed |
-| `status` | string (enum) | `DISCONNECTED` or `RECONNECTED` |
-| `grace_seconds_remaining` | integer \| null | Seconds left to reconnect (`null` on `RECONNECTED`) |
+| `status` | string (enum) | `TEMPORARILY_DISCONNECTED` (dropped; the seat is held for the grace period), `RECONNECTED` (rejoined in time), or `DISCONNECTED` (the grace period ran out; sent just before `GAME_OVER`) |
+| `grace_seconds_remaining` | integer \| null | Seconds left to reconnect (`0` on `DISCONNECTED`, `null` on `RECONNECTED`) |
 | `message` | string | Console text |
 
 ```json
-{"msg_type":"PLAYER_STATUS","player_id":"SERVER","payload":{"subject_player":"P2","status":"DISCONNECTED","grace_seconds_remaining":60,"message":"Bob lost connection. Waiting up to 60s for them to rejoin..."},"timestamp":1791266475}
+{"msg_type":"PLAYER_STATUS","player_id":"SERVER","payload":{"subject_player":"P2","status":"TEMPORARILY_DISCONNECTED","grace_seconds_remaining":60,"message":"Bob lost connection. Waiting up to 60s for them to rejoin..."},"timestamp":1791266475}
 ```
 
 ### 3.11 `SCORE_UPDATE` (Server → Client)
@@ -430,13 +430,13 @@ S closes both sockets → back to lobby
 
 ```text
 Bob's link drops (recv → ConnectionResetError / EOF without DISCONNECT)
-S → Alice : PLAYER_STATUS {P2, DISCONNECTED, 60}
+S → Alice : PLAYER_STATUS {P2, TEMPORARILY_DISCONNECTED, 60}
 S → Alice : STATE_UPDATE {game_status:"PAUSED_RECONNECT", active_player:null}
 Bob (new socket) → S : RECONNECT {alias:"Bob", session_token:"3b7e..."}
 S → Bob   : GAME_START {resumed:true}
 S → Alice : PLAYER_STATUS {P2, RECONNECTED}
 S → both  : STATE_RESUME {board, turn, captures, scores, active_player:<same as before>}
-(If 60 s elapse first → S → Alice : STATE_UPDATE {FINISHED}, GAME_OVER {FORFEIT, OPPONENT_TIMEOUT}, SCORE_UPDATE {ROUND_COMPLETE})
+(If 60 s elapse first → S → Alice : PLAYER_STATUS {P2, DISCONNECTED, 0}, STATE_UPDATE {FINISHED}, GAME_OVER {FORFEIT, OPPONENT_TIMEOUT}, SCORE_UPDATE {ROUND_COMPLETE})
 ```
 
 ---

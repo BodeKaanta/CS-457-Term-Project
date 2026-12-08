@@ -403,7 +403,7 @@ class DisconnectTests(FsmTestCase):
         msgs = take(p1)
         self.assertEqual(types(msgs), ["PLAYER_STATUS", "STATE_UPDATE"])
         self.assertEqual((msgs[0]["payload"]["status"], msgs[0]["payload"]["grace_seconds_remaining"]),
-                         ("DISCONNECTED", 60))
+                         ("TEMPORARILY_DISCONNECTED", 60))
         self.assertEqual(msgs[1]["payload"]["game_status"], "PAUSED_RECONNECT")
         self.assertIsNone(msgs[1]["payload"]["active_player"])
 
@@ -493,8 +493,10 @@ class GraceTimeoutTests(FsmTestCase):
         while self.server.game.state != WAITING_FOR_PLAYERS and time.monotonic() < deadline:
             time.sleep(0.02)
         msgs = take(p1)
-        self.assertEqual(types(msgs), ["STATE_UPDATE", "GAME_OVER", "SCORE_UPDATE"])
-        over = msgs[1]["payload"]
+        self.assertEqual(types(msgs), ["PLAYER_STATUS", "STATE_UPDATE", "GAME_OVER", "SCORE_UPDATE"])
+        self.assertEqual((msgs[0]["payload"]["status"], msgs[0]["payload"]["grace_seconds_remaining"]),
+                         ("DISCONNECTED", 0))
+        over = msgs[2]["payload"]
         self.assertEqual((over["result"], over["winner"], over["win_reason"]),
                          ("FORFEIT", "P1", "OPPONENT_TIMEOUT"))
 
