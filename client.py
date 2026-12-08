@@ -571,7 +571,7 @@ class PenteClient:
         return "FATAL"
 
     def on_player_status(self, p: dict) -> None:
-        if p["status"] != "DISCONNECTED":
+        if p["status"] != "TEMPORARILY_DISCONNECTED":
             self.say(f"[STATUS] {p['message']}")
             return
         grace = p["grace_seconds_remaining"] or 0
@@ -580,7 +580,7 @@ class PenteClient:
             seq = self.pause_seq
             name = self.opponent_alias or p["subject_player"]
         self.say("\n" + "!" * 62)
-        self.say(f"  OPPONENT DISCONNECTED: {name} ({p['subject_player']}) dropped off the network")
+        self.say(f"  OPPONENT TEMPORARILY DISCONNECTED: {name} ({p['subject_player']}) dropped off")
         self.say("  The server is holding the board, scores and turn order.")
         self.say(f"  Waiting up to {grace} s for {name} to reconnect...")
         self.say("!" * 62)

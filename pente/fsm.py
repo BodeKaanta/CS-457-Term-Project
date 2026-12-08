@@ -190,8 +190,14 @@ class PenteServer:
                     or pause_seq != g.pause_seq):
                 log.info("Stale grace timer ignored (game %d, pause %d)", game_id, pause_seq)
                 return
-            winner = game.opponent(g.paused_player)
-            log.info("%s did not rejoin within %ss", g.paused_player, self.grace_period)
+            loser = g.paused_player
+            winner = game.opponent(loser)
+            alias = g.seats[loser].alias
+            log.info("%s (%s) did not rejoin within %ss; marked DISCONNECTED",
+                     loser, alias, self.grace_period)
+            self._send_to_seat_locked(winner, m.make_player_status(
+                loser, "DISCONNECTED", 0,
+                f"{alias} did not reconnect within {int(self.grace_period)}s and is disconnected."))
             self._finish_game_locked(winner, "FORFEIT", "OPPONENT_TIMEOUT", "D7")
 
     def shutdown_all(self) -> None:
@@ -442,11 +448,11 @@ class PenteServer:
                                f"D2 {seat_id} dropped, waiting {self.grace_period:g}s")
         alias = g.seats[seat_id].alias
         grace = int(self.grace_period)
-        log.info("%s (%s) marked DISCONNECTED. Game state preserved in memory: %s",
+        log.info("%s (%s) marked TEMPORARILY_DISCONNECTED. Game state preserved in memory: %s",
                  seat_id, alias, self._snapshot_text_locked(game.active_player(g.turn_number)))
         log.info("Holding %s's seat for %ss; the game room is NOT deleted", seat_id, grace)
         self._send_to_seat_locked(other, m.make_player_status(
-            seat_id, "DISCONNECTED", grace,
+            seat_id, "TEMPORARILY_DISCONNECTED", grace,
             f"{alias} lost connection. Waiting up to {grace}s for them to rejoin..."))
         self._broadcast_locked(self._state_update_msg_locked())
 
