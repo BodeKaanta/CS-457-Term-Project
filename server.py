@@ -75,9 +75,12 @@ def configure_socket(sock: socket.socket) -> None:
 
     Keepalive detects a silent link loss on an idle connection in about 25 s;
     TCP_USER_TIMEOUT does the same when sent data is never acknowledged.
+    TCP_NODELAY turns off Nagle's algorithm so each game message is sent at
+    once instead of waiting for the previous one to be acknowledged.
     Options the OS lacks (for example on Windows) are skipped.
     """
     sock.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
+    sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
     for name, value in (("TCP_KEEPIDLE", 10), ("TCP_KEEPINTVL", 5),
                         ("TCP_KEEPCNT", 3), ("TCP_USER_TIMEOUT", 25000)):
         if hasattr(socket, name):
